@@ -21,7 +21,15 @@ kliniği yönetim sistemidir.
 Temel proje altyapısı, modeller ve veritabanı oluşturuldu.
 
 ## Öğrenci Bilgileri
+
+### 1. Öğrenci
 - Ad Soyad:Serkan Osman Çakmak
 - Öğrenci Numarası:B241210085
 - Ders Grubu:1-B
 - GitHub:https://github.com/sekooo-ctrl
+
+### 2. Öğrenci
+- Ad Soyad:Melih Eray İğrek
+- Öğrenci Numarası:B241210065
+- Ders Grubu:1-B
+- GitHub:https://github.com/Meliheray25
