@@ -86,6 +86,22 @@
 
                                 <td class="text-end">
 
+                                    <!-- Hizmet atama butonu -->
+                                    <a asp-controller="Veteriner"
+                                       asp-action="Hizmetler"
+                                       asp-route-id="@veteriner.Id"
+                                       class="btn btn-sm btn-outline-secondary me-1">
+                                        Hizmetler
+                                    </a>
+
+                                    <!-- Çalışma saatleri butonu -->
+                                    <a asp-controller="VeterinerMusaitlik"
+                                       asp-action="Index"
+                                       asp-route-veterinerId="@veteriner.Id"
+                                       class="btn btn-sm btn-outline-secondary me-1">
+                                        Çalışma Saatleri
+                                    </a>
+
                                     <!-- Düzenle butonu -->
                                     <a asp-controller="Veteriner"
                                        asp-action="Edit"

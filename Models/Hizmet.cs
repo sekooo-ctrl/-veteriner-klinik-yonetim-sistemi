@@ -18,5 +18,9 @@ namespace VeterinerKlinik.Web.Models
 
         [Range(0.01, 100000, ErrorMessage = "Geçerli bir ücret giriniz.")]
         public decimal Ucret { get; set; }
+
+        // Bu hizmeti verebilen veterinerler
+        public ICollection<Veteriner> Veterinerler { get; set; }
+            = new List<Veteriner>();
     }
 }

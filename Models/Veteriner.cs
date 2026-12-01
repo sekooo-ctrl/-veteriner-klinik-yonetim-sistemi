@@ -20,5 +20,13 @@ namespace VeterinerKlinik.Web.Models
 
         [Required]
         public string KullaniciId { get; set; } = string.Empty;
+
+        // Hekimin verebildiği hizmetler (çoka çok ilişki)
+        public ICollection<Hizmet> Hizmetler { get; set; }
+            = new List<Hizmet>();
+
+        // Hekimin haftalık çalışma saatleri
+        public ICollection<VeterinerMusaitlik> Musaitlikler { get; set; }
+            = new List<VeterinerMusaitlik>();
     }
 }

@@ -17,6 +17,21 @@ namespace VeterinerKlinik.Web.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
+            modelBuilder.Entity("HizmetVeteriner", b =>
+                {
+                    b.Property<int>("HizmetlerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VeterinerlerId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("HizmetlerId", "VeterinerlerId");
+
+                    b.HasIndex("VeterinerlerId");
+
+                    b.ToTable("VeterinerHizmetleri", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -369,6 +384,46 @@ namespace VeterinerKlinik.Web.Migrations
                     b.ToTable("Veterinerler");
                 });
 
+            modelBuilder.Entity("VeterinerKlinik.Web.Models.VeterinerMusaitlik", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<TimeOnly>("BaslangicSaati")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("BitisSaati")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Gun")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VeterinerId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VeterinerId");
+
+                    b.ToTable("VeterinerMusaitlikleri");
+                });
+
+            modelBuilder.Entity("HizmetVeteriner", b =>
+                {
+                    b.HasOne("VeterinerKlinik.Web.Models.Hizmet", null)
+                        .WithMany()
+                        .HasForeignKey("HizmetlerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VeterinerKlinik.Web.Models.Veteriner", null)
+                        .WithMany()
+                        .HasForeignKey("VeterinerlerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -456,6 +511,22 @@ namespace VeterinerKlinik.Web.Migrations
                     b.Navigation("Hizmet");
 
                     b.Navigation("Veteriner");
+                });
+
+            modelBuilder.Entity("VeterinerKlinik.Web.Models.VeterinerMusaitlik", b =>
+                {
+                    b.HasOne("VeterinerKlinik.Web.Models.Veteriner", "Veteriner")
+                        .WithMany("Musaitlikler")
+                        .HasForeignKey("VeterinerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Veteriner");
+                });
+
+            modelBuilder.Entity("VeterinerKlinik.Web.Models.Veteriner", b =>
+                {
+                    b.Navigation("Musaitlikler");
                 });
 #pragma warning restore 612, 618
         }

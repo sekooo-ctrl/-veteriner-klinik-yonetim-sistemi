@@ -271,5 +271,98 @@ namespace VeterinerKlinik.Web.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // GET: Veteriner/Hizmetler/1
+        // Veterinerin verebildiği hizmetleri seçme ekranı
+        [HttpGet]
+        public async Task<IActionResult> Hizmetler(int id)
+        {
+            var veteriner = await _context.Veterinerler
+                .AsNoTracking()
+                .Include(v => v.Hizmetler)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (veteriner == null)
+                return NotFound();
+
+            var model = new VeterinerHizmetViewModel
+            {
+                VeterinerId = veteriner.Id,
+                VeterinerAdi = $"{veteriner.Ad} {veteriner.Soyad}",
+                SeciliHizmetIdleri = veteriner.Hizmetler
+                    .Select(h => h.Id)
+                    .ToList()
+            };
+
+            await HizmetSecenekleriniYukle(model);
+
+            return View(model);
+        }
+
+        // POST: Veteriner/Hizmetler/1
+        // Seçilen hizmetleri kaydet
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Hizmetler(
+            int id, VeterinerHizmetViewModel model)
+        {
+            if (id != model.VeterinerId)
+                return BadRequest();
+
+            var veteriner = await _context.Veterinerler
+                .Include(v => v.Hizmetler)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (veteriner == null)
+                return NotFound();
+
+            var seciliIdler = model.SeciliHizmetIdleri
+                .Distinct()
+                .ToList();
+
+            // Sadece veritabanında gerçekten olan hizmetleri al
+            var seciliHizmetler = await _context.Hizmetler
+                .Where(h => seciliIdler.Contains(h.Id))
+                .ToListAsync();
+
+            if (seciliHizmetler.Count != seciliIdler.Count)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Geçersiz bir hizmet seçildi.");
+
+                model.VeterinerAdi = $"{veteriner.Ad} {veteriner.Soyad}";
+                await HizmetSecenekleriniYukle(model);
+                return View(model);
+            }
+
+            veteriner.Hizmetler.Clear();
+
+            foreach (var hizmet in seciliHizmetler)
+                veteriner.Hizmetler.Add(hizmet);
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] =
+                $"{veteriner.Ad} {veteriner.Soyad} için hizmetler güncellendi.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task HizmetSecenekleriniYukle(
+            VeterinerHizmetViewModel model)
+        {
+            model.TumHizmetler = await _context.Hizmetler
+                .AsNoTracking()
+                .OrderBy(h => h.Ad)
+                .Select(h => new HizmetSecenegi
+                {
+                    Id = h.Id,
+                    Ad = h.Ad,
+                    SureDakika = h.SureDakika,
+                    Ucret = h.Ucret
+                })
+                .ToListAsync();
+        }
+
     }
 }
