@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinik.Web.Data;
+using VeterinerKlinik.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")
     )
 );
+
+// Randevu iş kuralları (MVC, API ve MCP aynı servisi kullanır)
+builder.Services.AddScoped<RandevuService>();
 
 // Identity kullanıcı ve rol yönetimi
 builder.Services
