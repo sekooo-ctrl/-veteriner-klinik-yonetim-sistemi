@@ -13,6 +13,15 @@ namespace VeterinerKlinik.Web.Services
         // aday başlangıç saati üretileceği
         public const int SaatAdimiDakika = 30;
 
+        // Saati "dolu" sayılan randevu durumları.
+        // Reddedilen, iptal edilen veya tamamlanan randevular
+        // yeni randevuya engel olmaz.
+        private static readonly RandevuDurumu[] AktifDurumlar =
+        {
+            RandevuDurumu.Bekliyor,
+            RandevuDurumu.Onaylandi
+        };
+
         private readonly ApplicationDbContext _context;
 
         public RandevuService(ApplicationDbContext context)
@@ -63,10 +72,61 @@ namespace VeterinerKlinik.Web.Services
                 bitisSaati <= m.BitisSaati);
         }
 
+        // Veterinerin verilen gündeki aktif (Bekliyor / Onaylandı)
+        // randevuları. Hem tek saat kontrolünde hem de uygun saat
+        // listesinde kullanılır; böylece veritabanına günde bir kez gidilir.
+        private async Task<List<Randevu>> GununAktifRandevulari(
+            int veterinerId,
+            DateOnly tarih)
+        {
+            var gunBaslangici = tarih.ToDateTime(TimeOnly.MinValue);
+            var ertesiGun = gunBaslangici.AddDays(1);
+
+            return await _context.Randevular
+                .AsNoTracking()
+                .Where(r =>
+                    r.VeterinerId == veterinerId &&
+                    AktifDurumlar.Contains(r.Durum) &&
+                    r.RandevuTarihi >= gunBaslangici &&
+                    r.RandevuTarihi < ertesiGun)
+                .ToListAsync();
+        }
+
+        // İki zaman aralığı çakışıyor mu?
+        // Kural: yeniBaslangic < eskiBitis VE eskiBaslangic < yeniBitis
+        // Örnek: mevcut randevu 10:00-10:45
+        //   10:30-11:00 -> çakışır
+        //   10:45-11:15 -> çakışmaz (biri bitince öbürü başlıyor)
+        private static bool Cakisiyor(
+            DateTime yeniBaslangic,
+            DateTime yeniBitis,
+            Randevu mevcut)
+        {
+            var mevcutBitis = mevcut.RandevuTarihi
+                .AddMinutes(mevcut.SureDakika);
+
+            return yeniBaslangic < mevcutBitis &&
+                   mevcut.RandevuTarihi < yeniBitis;
+        }
+
+        // Veterinerin bu saatte (hizmet süresi dahil)
+        // başka bir aktif randevusu var mı?
+        public async Task<bool> CakismaVarMi(
+            int veterinerId,
+            DateTime baslangic,
+            int sureDakika)
+        {
+            var bitis = baslangic.AddMinutes(sureDakika);
+
+            var randevular = await GununAktifRandevulari(
+                veterinerId, DateOnly.FromDateTime(baslangic));
+
+            return randevular.Any(r => Cakisiyor(baslangic, bitis, r));
+        }
+
         // Randevu alınabilir mi?
         // Uygun değilse kullanıcıya gösterilecek hata mesajını,
         // uygunsa null döner.
-        // (Başka randevularla çakışma kontrolü sonraki adımda eklenecek.)
         public async Task<string?> UygunlukHatasi(
             int veterinerId,
             int hizmetId,
@@ -90,6 +150,13 @@ namespace VeterinerKlinik.Web.Services
             {
                 return "Seçilen saat, veterinerin çalışma saatleri " +
                        "dışında kalıyor (hizmet süresi dahil).";
+            }
+
+            if (await CakismaVarMi(
+                    veterinerId, baslangic, hizmet.SureDakika))
+            {
+                return "Veterinerin bu saatte başka bir randevusu var. " +
+                       "Lütfen başka bir saat seçin.";
             }
 
             return null;
@@ -121,6 +188,9 @@ namespace VeterinerKlinik.Web.Services
                     m.Gun == tarih.DayOfWeek)
                 .ToListAsync();
 
+            // O günün dolu saatlerini bir kez çek
+            var randevular = await GununAktifRandevulari(veterinerId, tarih);
+
             foreach (var aralik in araliklar.OrderBy(m => m.BaslangicSaati))
             {
                 var aday = tarih.ToDateTime(aralik.BaslangicSaati);
@@ -130,8 +200,13 @@ namespace VeterinerKlinik.Web.Services
                 // SaatAdimiDakika aralıklarla ilerle
                 while (aday.AddMinutes(hizmet.SureDakika) <= aralikBitis)
                 {
-                    // Geçmiş saatleri gösterme
-                    if (aday > DateTime.Now)
+                    var adayBitis = aday.AddMinutes(hizmet.SureDakika);
+
+                    // Geçmiş saatleri ve dolu saatleri gösterme
+                    bool dolu = randevular.Any(r =>
+                        Cakisiyor(aday, adayBitis, r));
+
+                    if (aday > DateTime.Now && !dolu)
                         sonuc.Add(aday);
 
                     aday = aday.AddMinutes(SaatAdimiDakika);
