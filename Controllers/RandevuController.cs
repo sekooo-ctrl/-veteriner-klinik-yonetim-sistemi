@@ -27,6 +27,76 @@ namespace VeterinerKlinik.Web.Controllers
             _randevuService = randevuService;
         }
 
+        // GET: Randevu
+        // "Randevularım": üyenin kendi hayvanlarına ait randevular
+        [HttpGet]
+        public async Task<IActionResult> Index()
+        {
+            var kullaniciId = _userManager.GetUserId(User);
+
+            // Sadece SahipId'si bu kullanıcı olan hayvanların randevuları
+            var randevular = await _context.Randevular
+                .AsNoTracking()
+                .Include(r => r.EvcilHayvan)
+                .Include(r => r.Veteriner)
+                .Include(r => r.Hizmet)
+                .Where(r => r.EvcilHayvan.SahipId == kullaniciId)
+                .OrderByDescending(r => r.RandevuTarihi)
+                .ToListAsync();
+
+            return View(randevular);
+        }
+
+        // POST: Randevu/Iptal/5
+        // Üye kendi randevusunu iptal eder
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Iptal(int id)
+        {
+            var kullaniciId = _userManager.GetUserId(User);
+
+            // Randevu hem var olmalı hem de bu kullanıcının hayvanına ait olmalı.
+            // Başkasının randevusunun id'si gönderilirse NotFound döner.
+            var randevu = await _context.Randevular
+                .Include(r => r.EvcilHayvan)
+                .FirstOrDefaultAsync(r =>
+                    r.Id == id &&
+                    r.EvcilHayvan.SahipId == kullaniciId);
+
+            if (randevu == null)
+                return NotFound();
+
+            if (!IptalEdilebilirMi(randevu))
+            {
+                TempData["Error"] = "Bu randevu iptal edilemez.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            randevu.Durum = RandevuDurumu.IptalEdildi;
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Randevu iptal edildi.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Sadece bekleyen veya onaylanmış, henüz zamanı gelmemiş
+        // randevular iptal edilebilir. View de butonu göstermek için kullanır.
+        public static bool IptalEdilebilirMi(Randevu randevu) =>
+            (randevu.Durum == RandevuDurumu.Bekliyor ||
+             randevu.Durum == RandevuDurumu.Onaylandi) &&
+            randevu.RandevuTarihi > DateTime.Now;
+
+        // Görünümde durumları Türkçe yazmak için
+        public static string DurumAdi(RandevuDurumu durum) => durum switch
+        {
+            RandevuDurumu.Bekliyor => "Bekliyor",
+            RandevuDurumu.Onaylandi => "Onaylandı",
+            RandevuDurumu.Reddedildi => "Reddedildi",
+            RandevuDurumu.Tamamlandi => "Tamamlandı",
+            _ => "İptal Edildi"
+        };
+
         // GET: Randevu/Create
         // Randevu alma formu
         [HttpGet]
@@ -103,7 +173,7 @@ namespace VeterinerKlinik.Web.Controllers
             TempData["Success"] =
                 "Randevu talebiniz alındı. Veteriner onayı bekleniyor.";
 
-            return RedirectToAction(nameof(Create));
+            return RedirectToAction(nameof(Index));
         }
 
         // Açılır listeler hem GET hem hatalı POST'ta lazım
